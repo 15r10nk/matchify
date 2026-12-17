@@ -7,6 +7,30 @@ on:
 
 jobs:
 
+  lint:
+
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      with:
+        fetch-depth: 0
+
+    - name: Run hooks with prek
+      uses: j178/prek-action@44924fe9ef4a6f88253c4b6b1bf11c689d3ce53d # v3.1.0
+      with:
+        prek-version: 0.5.10
+
+    - name: Check PR changelog
+      if: github.event_name == 'pull_request'
+      env:
+        BASE_REF: ${{github.event.pull_request.base.sha}}
+        HEAD_REF: ${{github.event.pull_request.head.sha}}
+      run: prek run check-changelog --stage manual --from-ref "$BASE_REF" --to-ref "$HEAD_REF"
+
+
   detect_release:
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -175,7 +199,7 @@ jobs:
 
   publish:
     name: Publish new release
-    needs: [detect_release, test, mypy, coverage]
+    needs: [detect_release, lint, test, mypy, coverage]
     if: needs.detect_release.outputs.is_release == 'true' && !contains(github.repository, '-insiders/')
     runs-on: ubuntu-latest
     environment: pypi
